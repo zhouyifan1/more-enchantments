@@ -11,6 +11,9 @@ namespace MoreEnchantments.Scripts.Patches;
 /// </summary>
 public class EnchantLimitBottomOfDrawPilePatch : IPatchMethod
 {
+    [ThreadStatic]
+    private static bool _isEvaluatingExtras;
+
     public static string PatchId => "enchant_limit_bottom_of_draw_pile";
 
     public static string Description => "首回合沉底覆盖主槽与附加槽附魔";
@@ -24,10 +27,18 @@ public class EnchantLimitBottomOfDrawPilePatch : IPatchMethod
     {
         try
         {
-            if (!__result && __instance.HasCard)
+            if (!__result && __instance.HasCard && !_isEvaluatingExtras)
             {
-                __result = EnchantLimitService.GetExtraEnchantments(__instance.Card)
-                    .Any(e => e.ShouldStartAtBottomOfDrawPile);
+                _isEvaluatingExtras = true;
+                try
+                {
+                    __result = EnchantLimitService.GetExtraEnchantments(__instance.Card)
+                        .Any(e => e.ShouldStartAtBottomOfDrawPile);
+                }
+                finally
+                {
+                    _isEvaluatingExtras = false;
+                }
             }
         }
         catch (Exception ex)
