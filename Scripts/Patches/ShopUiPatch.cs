@@ -207,12 +207,12 @@ public class ShopUiNavigationPatch : IPatchMethod
         List<NMerchantRelic> visibleAdded = [.. orderedAdded.Where(s => s.Visible)];
         List<NMerchantPotion> visiblePotions = [.. potions.Where(s => s.Visible)];
 
-        // 新行：行内左右互链（首尾自指），上 → X 最近的药水栏位，下 → 自身（新行是最底行）
+        // 新行：行内左右循环，上 → X 最近的药水栏位，下 → 自身（新行是最底行）
         for (int i = 0; i < orderedAdded.Count; i++)
         {
             NMerchantRelic slot = orderedAdded[i];
-            slot.FocusNeighborLeft = (i > 0 ? orderedAdded[i - 1] : slot).GetPath();
-            slot.FocusNeighborRight = (i < orderedAdded.Count - 1 ? orderedAdded[i + 1] : slot).GetPath();
+            slot.FocusNeighborLeft = orderedAdded[(i - 1 + orderedAdded.Count) % orderedAdded.Count].GetPath();
+            slot.FocusNeighborRight = orderedAdded[(i + 1) % orderedAdded.Count].GetPath();
             slot.FocusNeighborTop = (NearestByX(visiblePotions, slot.GlobalPosition.X) ?? (Control)slot).GetPath();
             slot.FocusNeighborBottom = slot.GetPath();
         }

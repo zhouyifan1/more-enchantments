@@ -99,7 +99,7 @@ public class OrobasPoolOneOptionPatch : IPatchMethod
     public static ModPatchTarget[] GetTargets() =>
         [new(typeof(Orobas), "OptionPool1", MethodType.Getter)];
 
-    public static void Postfix(Orobas __instance, ref IEnumerable<EventOption> __result)
+    public static void Postfix(Orobas __instance, ref List<EventOption> __result)
     {
         try
         {

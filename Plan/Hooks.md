@@ -3,7 +3,7 @@
 > 本文档记录本 Mod 开发过程中**实际使用过**的游戏 Hook 与配套 API，供后续开发查阅与复用。
 > **维护约定：每次开发新功能（附魔/遗物/事件/补丁等）时，把新用到的 Hook 补充进本文档。**
 >
-> - Hook 全量清单见反编译源码 `D:\Program Files\Godot\WorkPlace\STS2\MegaCrit.Sts2.Core.Models\AbstractModel.cs`（约 100+ 个 `public virtual` 方法）。
+> - Hook 全量清单见反编译源码 `D:\Program Files\Godot\WorkPlace\STS2-0.113.0\MegaCrit.Sts2.Core.Models\AbstractModel.cs`（约 100+ 个 `public virtual` 方法）。
 > - 附魔专属钩子见 `MegaCrit.Sts2.Core.Models\EnchantmentModel.cs`。
 > - 触发顺序细节参考 skill 文档 `.agents/skills/sts2-ritsulib-modding/references/hook-order.md`。
 
@@ -228,7 +228,7 @@ foreach (CardModel card in await CardSelectCmd.FromDeckForEnchantment(Owner, can
 - **捏奥/欧洛巴斯 → 私有池 getter postfix**（`ModPatchTarget` + `MethodType.Getter`，本项目补丁体系支持私有成员）：向 `__result` 数组追加选项（`AncientOptionRules.CreateRelicOption<TRelic>`）。getter 每次调用都重建数组，直接追加不会累积；出场条件在 postfix 内检查（`__instance.Owner` 拿牌组；**Owner 为 null 是图鉴/控制台展示路径，应无条件追加**保证图鉴归属可见）。
 - 两条路径的好处：原生权重（`Rng.NextItem` 均权）、原生槽位数不变、`AllPossibleOptions` 自动覆盖（图鉴"先古"分类页与控制台 `ancient` 命令都读它）。
 
-**构建选项**（`AncientOptionRules.CreateRelicOption<TRelic>`）：`EventOption.FromRelic(relic.ToMutable(), ancient, onChosen, textKey)`——textKey 按 `{ANCIENT}.pages.INITIAL.options.{RELIC}` 约定，本地化缺失时回退遗物自身 title/description，**无需给 ancients 表加键**；onChosen = `RelicCmd.Obtain(relic, owner)` + 反射调 protected `AncientEventModel.Done()`（默认 DONE 页）。
+**构建选项**（`AncientOptionRules.CreateRelicOption<TRelic>`）：反射调用原生 `AncientEventModel.RelicOption(relic, "INITIAL")`，沿用新版的 Owner 赋值、textKey、本地化回退、获得遗物与 DONE 页流程，**无需给 ancients 表加键**。欧洛巴斯的 `OptionPool1` 在 0.113.0 返回 `List<EventOption>`，postfix 签名同步使用 `ref List<EventOption>`；达弗单独兜底注册也具备幂等保护。
 
 **兜底**：Entry 中先古 patcher `PatchAll()` 失败 → `AncientOptionRules.RegisterFallback()` 改用 RitsuLib `RegisterAncientOption<TAncient>` 追加式注册（选项出现在列表末尾，权重靠工厂内 `ancient.Rng` 掷骰近似：命中率 ≈ 1/(池大小+1)）。兜底规则幂等且开 `SkipDuplicateTextKeys`；达弗注入运行期失败也会单独降级（`RegisterDarvFallback`）。
 
@@ -265,7 +265,7 @@ foreach (CardModel card in await CardSelectCmd.FromDeckForEnchantment(Owner, can
 - **计数器**（HappyFlower 模式）：`ShowCounter => true` + `DisplayAmount` 覆写 + `[SavedProperty] int Count`（setter 内 `AssertMutable()` + `InvokeDisplayAmountChanged()`）——遗物实例整局存在，SavedProperty 同时解决跨战斗与读档持久化。
 - **失效**（MawBank 模式）：`IsUsedUp` 覆写 + SavedProperty 布尔，置位时 `Status = RelicStatus.Disabled`。
 - **额外回合**（PaelsEye 模式）：`ShouldTakeExtraTurn(Player)` 返回 true → 回合结束插入额外回合 → `AfterTakingExtraTurn` 消费标记并 Flash。
-- **扣最大生命**（LeafyPoultice 模式）：`CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, amount, isFromCard: false)`。
+- **扣最大生命**（LeafyPoultice 模式）：`CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, amount, cardSource: null)`。
 - **选牌附加过滤**：`CardSelectCmd.FromDeckForEnchantment(player, enchantment, amount, additionalFilter, prefs)` 重载可在附魔 CanEnchant 之外叠加遗物侧条件（机器残片的费用≤2）。
 
 ### 神秘药剂的「下一次战斗外附魔层数翻倍」
@@ -331,7 +331,7 @@ foreach (CardModel card in await CardSelectCmd.FromDeckForEnchantment(Owner, can
 | `PlayerCombatState.AllCards` | 本场战斗玩家全部卡牌（跨牌堆，参考 SummonForth） | Cupid/HyperLink |
 | `CardCmd.AutoPlay(choiceContext, card, null)` | 自动打出任意牌堆中的卡牌（单体目标自动随机选敌；参考 HellraiserPower/StampedePower） | HyperLink |
 | `PlayerCmd.GainGold(decimal, Player)` | 获得金币 | Greedy（点金，按未被格挡伤害等量获得） |
-| `CreatureCmd.LoseMaxHp(choiceContext, creature, amount, isFromCard: false)` | 失去最大生命值（参考遗物 LeafyPoultice/SereTalon） | TouchOfMidas |
+| `CreatureCmd.LoseMaxHp(choiceContext, creature, amount, cardSource: null)` | 失去最大生命值（参考遗物 LeafyPoultice/SereTalon） | TouchOfMidas |
 | `DamageResult.UnblockedDamage` | 该段未被格挡的伤害 | Greedy |
 | `CardPileCmd.RemoveFromCombat(card)` / `RemoveFromDeck(card)` | 战斗内移除 / 牌组永久移除卡牌 | Substitute |
 | `CombatManager.Instance.History.CardPlaysFinished` + `HappenedLastPlayerTurn(owner)` | "上回合打出过本卡"判定（参考卡牌 Bolas） | FlyBack |
@@ -353,10 +353,9 @@ foreach (CardModel card in await CardSelectCmd.FromDeckForEnchantment(Owner, can
 
 ### 商店库存（MerchantInventory）
 
-- 创建点：`MerchantRoom.EnterInternal` → `MerchantInventory.CreateForNormalMerchant(Player)`（每玩家一份）。本 Mod postfix 此方法，用 `AddRelicEntry(MerchantRelicEntry)`（public）追加条目。
+- 创建点：`MerchantRoom.EnterInternal` → `MerchantInventory.CreateForNormalMerchant(Player)`（每玩家一份）。0.113.0 会在原生 `Setup()` 中为条目分配 `Id` 并订阅 `PurchaseCompleted → UpdateEntries`，随后才进入本 Mod postfix；旧 `AddRelicEntry` public API 已移除。本 Mod 改为向私有 `_relicEntries` 追加，并逐条分配唯一 `Id`、订阅同一个私有 `UpdateEntries`，保证购买与全店刷新完整。
 - `MerchantRelicEntry(RelicModel, Player)` 构造器直接售卖指定遗物：不查重、不碰抓袋；`CalcCost` 用 `PlayerRng.Shops` 浮动 ±15%；购买后默认 `ClearAfterPurchase`（栏位隐藏、不补货）。
 - **存档兼容**：商店库存不序列化，读档后重进房间重新生成；存档发生在进房间前且 `PlayerRng.Shops` 已序列化——postfix 中全部随机走 `PlayerRng.Shops` 即确定性重放，栏位读档前后一致，多人各端一致。
-- 追加的条目未订阅 `PurchaseCompleted → UpdateEntries`（private）：仅"买本池遗物不触发全店刷新"这一次要行为缺失，反向刷新正常。
 - **补货（RestockAfterPurchase）**：「送货员」(TheCourier，`ShouldRefillMerchantEntry => true`) 使任意商店条目售出后补货；原生 `MerchantRelicEntry.RestockAfterPurchase` 固定从原版抓袋抽取（`FillSlot(RollRarity, 在架黑名单)`）。`MerchantRelicEntry` 是 sealed 无法继承覆写——本 Mod 用 prefix 补丁（`ShopRelicRestockPatch`）拦截"售出遗物属于本池"的情况改从本池补货：复刻原生 `SetModel` 流程时，`Model` 私有 setter 与基类 `_player` 字段用 RitsuLib `PrivateAccess.DeclaredField/Field`（背字段名 `<Model>k__BackingField`）访问，`CalcCost()` 为 public 可直接调；本池无货可补时置 `Model = null` 按售罄隐藏。UI 刷新无需额外事件：`PurchaseCompleted → NMerchantRelic.OnSuccessfulPurchase → UpdateVisual` 会检测 Model 变更重建图标。
 
 ### 商店 UI（NMerchantInventory）
@@ -364,8 +363,8 @@ foreach (CardModel card in await CardSelectCmd.FromDeckForEnchantment(Owner, can
 - `NMerchantInventory.Initialize(inventory, dialogue)` 按索引把 `RelicEntries[k]` 绑定到 `%Relics` 容器第 k 个 `NMerchantRelic` 子节点，**栏位数由场景预置子节点数决定**（原版 3 个；条目多于节点会 `GetChild(k)` 越界）。本 Mod 在 Initialize 的 prefix 按"条目数 - 节点数"补齐节点，绑定/购买/售出隐藏（`UpdateVisual`：`Model == null` → 隐藏栏位）全走原生路径。
 - 栏位坐标烘焙在 `merchant_room.tscn`（C# 不可见）：新行位置从现有栏位 GlobalPosition 推算（新行 Y = 药水行 Y + 行距，X 与遗物行对齐）；货架开/关动画只是 `%SlotsContainer` 的 y 在 80/-1000 间 Tween。
 - 复制栏位节点三级兜底：`SceneFilePath` 实例化 → `Duplicate()`（Initialize 前 `_relicNode` 为 null，无悬空图标引用；Duplicate 重映射子树 Owner，唯一名可解析）→ 手工构建（子节点 `%Hitbox` NClickableControl / `%CostLabel` MegaLabel / `%RelicHolder` Control，`UniqueNameInOwner = true` + `Owner = 栏位根`，并 `Set("_iconSize", NRelic.IconSize.Large)`）。
-- `GetAllSlots()` 自动纳入 `%Relics` 下所有 `NMerchantRelic`（焦点转移、默认焦点等）；`UpdateNavigation`（protected virtual，可补丁）把遗物容器所有栏位与无色卡牌当同一行链焦点，新增独立行需 postfix 修正（按 GlobalPosition 就近计算，不依赖索引）。
-- 栏位 `_Ready` 在 AddChild 时触发：`ConnectSignals()` 需要 `%Hitbox`；`NMerchantSlot.Initialize(rug)` 订阅 `Player.GoldChanged` 刷新价格颜色。
+- `GetAllSlots()` 自动纳入 `%Relics` 下所有 `NMerchantRelic`（焦点转移、默认焦点等）；0.113.0 原生 `UpdateNavigation` 支持行内循环与就近导航，本 Mod postfix 只修正新增独立行：行内左右循环、上方连接最近药水、下方自指。
+- 栏位 `_Ready` 在 AddChild 时触发：`ConnectSignals()` 需要 `%Hitbox`；`NMerchantSlot.Initialize(NMerchantInventory)` 订阅 `Player.GoldChanged` 刷新价格颜色。
 
 ---
 
@@ -385,7 +384,7 @@ foreach (CardModel card in await CardSelectCmd.FromDeckForEnchantment(Owner, can
 - **「忽略占用」评估**：暂时置空主槽背字段 `<Enchantment>k__BackingField`（PrivateAccess）后调真实 `CanEnchant`——派生类自定义条件走原始代码路径，结果精确；同型规则单独判（任一槽同型 → 仅 IsStackable 允许堆叠）。
 - **数值链 fold（transpiler 替换调用点）**：`Hook.ModifyDamage/ModifyBlock`、`CardModel.GetEnchantedReplayCount`、6 个 DynamicVar 预览类中对 `EnchantmentModel.Enchant{Damage,Block}{Additive,Multiplicative}/EnchantPlayCount` 的 callvirt 被替换为静态 fold 助手（堆栈效果一致：实例作为 arg0）。加性 fold 返回总增量、乘性返回总因子、PlayCount 逐槽折叠——单点补丁即覆盖结算与卡面预览两条链。
 - **OnPlay 分发（transpiler，MethodType.Async）**：async 方法的 MoveNext 中 `Enchantment.OnPlay` 调用处替换为 fold（先主槽后附加槽，含 `InvokeExecutionFinished`），时机与原生一致（卡效果后、Affliction/AfterCardPlayed 前，每 replay 一次）。
-- **首回合沉底（M12，transpiler，MethodType.Async）**：`CombatManager.SetupPlayerTurn` 中对主槽 `ShouldStartAtBottomOfDrawPile` 的读取替换为全槽判定；主槽或任一附加槽返回 true 即将卡牌沉底，供 SetUp 使用。
+- **首回合沉底（M12，postfix）**：直接 patch `EnchantmentModel.ShouldStartAtBottomOfDrawPile` getter，主槽读取时合并附加槽判定，任一槽返回 true 即沉底。旧 transpiler 无法命中 `CombatManager` 编译器生成的抽牌谓词方法，已弃用。
 - **钩子广播**：`CombatState.IterateHookListeners` / `RunState.IterateHookListeners` postfix，在主槽附魔之后按槽序插入附加槽；资格过滤自管（`HasCard && !Card.HasBeenRemovedFromState && Owner.IsActiveForHooks`，与原生 `Contains` 同规则）。
 - **持久化**：附加槽编码 `"CAT.ENTRY:Amount;..."` 存 `SavedAttachedState<CardModel, string>`（桥接 `SavedProperties`，JSON/联机二进制兼容；`ModelId.ToString()`="CAT.ENTRY"，`ModelId.Deserialize` 还原）。读档在 `CardModel.FromSerializable` postfix 恢复（`SaveUtil.EnchantmentOrDeprecated` + ApplyInternal + ModifyCard，在原版主槽与升级重放之后）；克隆在 `AbstractModel.MutableClone` postfix 迁移（ClonePreservingMutability + ApplyInternal，不重放 ModifyCard）。
 - **UI 即时刷新**：`EnchantmentChanged` 事件无法外部触发（event），用 PrivateAccess 读背字段委托直接 Invoke（等效原生 EnchantInternal 末尾）。

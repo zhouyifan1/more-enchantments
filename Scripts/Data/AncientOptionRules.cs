@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Reflection;
-using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Events;
@@ -26,13 +25,17 @@ namespace MoreEnchantments.Scripts.Data;
 /// </summary>
 internal static class AncientOptionRules
 {
-    // AncientEventModel.Done()（protected，无参）：选择选项后结束事件（CustomDonePage 保持 null → 默认 DONE 页）
-    private static readonly MethodInfo _doneMethod = PrivateAccess.DeclaredMethod(typeof(AncientEventModel), "Done");
+    private static readonly MethodInfo _relicOptionMethod = typeof(AncientEventModel)
+        .GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
+        .Single(m => m.Name == "RelicOption" && !m.IsGenericMethod
+            && m.GetParameters().Select(p => p.ParameterType).SequenceEqual([typeof(RelicModel), typeof(string)]));
 
     // 达弗池注入是否已完成（防重入；注入在首次生成选项前由补丁懒触发）
     internal static bool DarvInjected { get; private set; }
 
     private static bool _fallbackRegistered;
+
+    private static bool _darvFallbackRegistered;
 
     /// <summary>
     /// 达弗池注入：向静态 _validRelicSets 追加一组 { filter: 牌组可附魔（滴答）牌 ≥12, relics: [老旧的怀表] }。
@@ -88,6 +91,11 @@ internal static class AncientOptionRules
     /// <summary>兜底：仅达弗（池注入运行期失败时由补丁调用；幂等）。</summary>
     public static void RegisterDarvFallback()
     {
+        if (_darvFallbackRegistered)
+        {
+            return;
+        }
+        _darvFallbackRegistered = true;
         RitsuLibFramework.RegisterAncientOption<Darv>(Entry.ModId, ModAncientOptionRule.Single(
             ancient => Roll(ancient, 0.25f) ? CreateRelicOption<OldPocketWatch>(ancient) : null,
             ancient => ancient.Owner != null && CountEnchantable<TickTockEnchantment>(ancient.Owner, null) >= 12,
@@ -95,26 +103,13 @@ internal static class AncientOptionRules
     }
 
     /// <summary>
-    /// 构建遗物选项：选中后获得遗物并结束事件（等价原生 AncientEventModel.RelicOption 的 OnChosen）。
-    /// textKey 按原生 OptionKey 约定生成；本地化缺失时 EventOption.FromRelic 回退为遗物自身标题/描述。
-    /// ancient.Owner 为 null 时属于图鉴/控制台展示路径：仍构建选项（保证图鉴归属可见），仅跳过遗物 Owner 预赋值。
+    /// 通过原生 AncientEventModel.RelicOption 构建遗物选项，沿用新版的 Owner 赋值、
+    /// 本地化回退、获得遗物与结束事件流程。
     /// </summary>
     internal static EventOption CreateRelicOption<TRelic>(AncientEventModel ancient) where TRelic : RelicModel
     {
         RelicModel relic = ModelDb.Relic<TRelic>().ToMutable();
-        if (ancient.Owner != null)
-        {
-            relic.Owner = ancient.Owner;
-        }
-        string textKey = $"{ancient.Id.Entry}.pages.INITIAL.options.{relic.Id.Entry}";
-        return EventOption.FromRelic(relic, ancient, OnChosen, textKey);
-
-        async Task OnChosen()
-        {
-            Player owner = ancient.Owner ?? throw new InvalidOperationException("Ancient option chosen before owner assignment.");
-            await RelicCmd.Obtain(relic, owner);
-            _doneMethod.Invoke(ancient, null);
-        }
+        return (EventOption)_relicOptionMethod.Invoke(ancient, [relic, "INITIAL"])!;
     }
 
     /// <summary>牌组中可被指定附魔附着（忽略占用限制）且满足额外过滤的卡牌数。</summary>

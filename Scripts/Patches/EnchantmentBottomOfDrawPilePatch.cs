@@ -1,7 +1,4 @@
-using System.Reflection;
-using System.Reflection.Emit;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Models;
 using MoreEnchantments.Scripts.Data;
 using STS2RitsuLib.Patching.Models;
@@ -9,8 +6,8 @@ using STS2RitsuLib.Patching.Models;
 namespace MoreEnchantments.Scripts.Patches;
 
 /// <summary>
-/// 功能块 E 首回合沉底（M12）：把 SetupPlayerTurn 中对主槽 ShouldStartAtBottomOfDrawPile
-/// 的读取扩展为主槽与附加槽任一附魔请求沉底即生效。
+/// 功能块 E 首回合沉底（M12）：主槽读取 ShouldStartAtBottomOfDrawPile 时合并附加槽判定，
+/// 避免依赖 CombatManager 编译器生成的抽牌谓词方法。
 /// </summary>
 public class EnchantLimitBottomOfDrawPilePatch : IPatchMethod
 {
@@ -21,34 +18,21 @@ public class EnchantLimitBottomOfDrawPilePatch : IPatchMethod
     public static bool IsCritical => false;
 
     public static ModPatchTarget[] GetTargets() =>
-        [new(typeof(CombatManager), "SetupPlayerTurn", MethodType.Async)];
+        [new(typeof(EnchantmentModel), nameof(EnchantmentModel.ShouldStartAtBottomOfDrawPile), MethodType.Getter)];
 
-    public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    public static void Postfix(EnchantmentModel __instance, ref bool __result)
     {
-        MethodInfo target = typeof(EnchantmentModel).GetProperty(nameof(EnchantmentModel.ShouldStartAtBottomOfDrawPile))!.GetMethod!;
-        MethodInfo replacement = typeof(EnchantLimitBottomOfDrawPilePatch).GetMethod(nameof(ShouldStartAtBottom))!;
-        int count = 0;
-        foreach (CodeInstruction code in instructions)
+        try
         {
-            if ((code.opcode == OpCodes.Callvirt || code.opcode == OpCodes.Call) && Equals(code.operand, target))
+            if (!__result && __instance.HasCard)
             {
-                code.opcode = OpCodes.Call;
-                code.operand = replacement;
-                count++;
+                __result = EnchantLimitService.GetExtraEnchantments(__instance.Card)
+                    .Any(e => e.ShouldStartAtBottomOfDrawPile);
             }
-            yield return code;
         }
-        if (count == 0)
-            Entry.Logger.Error("[EnchantLimitBottomOfDrawPilePatch] 未找到首回合沉底属性读取锚点，附加槽沉底未生效");
-    }
-
-    public static bool ShouldStartAtBottom(EnchantmentModel? primary)
-    {
-        if (primary == null)
-            return false;
-        if (primary.ShouldStartAtBottomOfDrawPile)
-            return true;
-        return primary.HasCard && EnchantLimitService.GetExtraEnchantments(primary.Card)
-            .Any(e => e.ShouldStartAtBottomOfDrawPile);
+        catch (Exception ex)
+        {
+            Entry.Logger.Error($"[EnchantLimitBottomOfDrawPilePatch] {ex}");
+        }
     }
 }

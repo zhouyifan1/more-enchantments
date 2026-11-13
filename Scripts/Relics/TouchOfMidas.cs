@@ -31,7 +31,7 @@ public class TouchOfMidas : EnchantOnPickupRelicBase<GreedyEnchantment>
     // 拾起时：先失去最大生命值（参考 LeafyPoultice），再选牌附魔
     public override async Task AfterObtained()
     {
-        await CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, DynamicVars[_maxHpKey].BaseValue, isFromCard: false);
+        await CreatureCmd.LoseMaxHp(new ThrowingPlayerChoiceContext(), Owner.Creature, DynamicVars[_maxHpKey].BaseValue, cardSource: null);
         await base.AfterObtained();
     }
 }

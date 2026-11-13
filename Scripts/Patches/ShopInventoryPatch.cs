@@ -25,6 +25,10 @@ namespace MoreEnchantments.Scripts.Patches;
 /// </summary>
 public class ShopInventoryPatch : IPatchMethod
 {
+    private static readonly FieldInfo? _relicEntriesField = PrivateAccess.DeclaredField(typeof(MerchantInventory), "_relicEntries");
+
+    private static readonly MethodInfo? _updateEntriesMethod = PrivateAccess.DeclaredMethod(typeof(MerchantInventory), "UpdateEntries");
+
     // 专属栏位数
     public const int MaxExtraSlots = 3;
 
@@ -69,11 +73,19 @@ public class ShopInventoryPatch : IPatchMethod
             if (relic == null)
                 break;
             chosen.Add(relic.Id);
-            // 该构造器不查重、不碰抓袋；定价 = MerchantCost × 0.85~1.15（走 Shops RNG），购买后栏位隐藏不补货。
-            // 注：追加的条目未订阅 PurchaseCompleted → UpdateEntries（private），
-            // 仅影响"买本池遗物后不触发全店价格刷新"这一原生次要行为；其他购买触发的全局刷新仍覆盖本条目。
-            inventory.AddRelicEntry(new MerchantRelicEntry(relic.ToMutable(), player));
+            AddRelicEntry(inventory, new MerchantRelicEntry(relic.ToMutable(), player));
         }
+    }
+
+    private static void AddRelicEntry(MerchantInventory inventory, MerchantRelicEntry entry)
+    {
+        if (_relicEntriesField?.GetValue(inventory) is not List<MerchantRelicEntry> entries || _updateEntriesMethod == null)
+            throw new InvalidOperationException("无法初始化商店附魔遗物条目：_relicEntries 或 UpdateEntries 已变更");
+
+        entry.Id = checked((uint)inventory.AllEntries.Count);
+        entry.PurchaseCompleted += (Action<PurchaseStatus, MerchantEntry>)_updateEntriesMethod.CreateDelegate(
+            typeof(Action<PurchaseStatus, MerchantEntry>), inventory);
+        entries.Add(entry);
     }
 
     internal static RelicModel? PickRelic(List<RelicModel> pool, HashSet<ModelId> chosen, RelicRarity rolled, Rng rng)

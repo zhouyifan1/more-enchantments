@@ -4,7 +4,7 @@
   "author": "W1NG",
   "description": "加入更多附魔、与附魔相关的遗物和事件、商店附魔遗物栏位、附魔栏位上限扩展",
   "version": "0.1.0",
-  "min_game_version": "0.111.0",
+  "min_game_version": "0.113.0",
   "has_pck": true,
   "has_dll": true,
   "dependencies": [
