@@ -1,5 +1,5 @@
 # 写在前面
-本mod由一个代码能力不成熟的学习者高强度VibeCoding开发，本质属于练习Vibe能力的个人娱乐项目，发布为公开项目主要是方便同为学习者的现实朋友们一起开发。所以只开放Issues，欢迎佬们提bug（如果真的有人能看到这个项目），暂不接受外部PR。
+MoreEnchantments是一款基于RitsuLib的《杀戮尖塔2》内容扩展Mod，使用C#/.NET 9与Godot4.5 Mono开发，提供多附魔、附魔遗物、主题事件和商店扩展系统。项目包含中英文本地化、技术设计文档和可安装 Release，并持续适配游戏版本更新。我个人的代码能力有限，接受了大量Agent辅助，也愿意虚心向各位大佬学习。欢迎各位大佬来提Issues~
 # More Enchantments（更多附魔）
 
 《杀戮尖塔 2》（Slay the Spire 2）内容型 Mod，基于 [RitsuLib](https://github.com/BAKAOLC/STS2-RitsuLib) 框架开发。
