@@ -6,7 +6,7 @@
 
 - **Hooks 文档维护**：`Plan/Hooks.md` 记录开发中实际使用过的游戏 Hook 与配套 API。每次开发新功能（附魔/遗物/事件/补丁等）时，必须把新用到的 Hook 补充进去。
 - **Mod 开发规范**：一律遵循项目内 skill `.agents/skills/sts2-ritsulib-modding/`（入口 `SKILL.md`，含各专题 references）。
-- **游戏反编译源码**：`D:\Program Files\Godot\WorkPlace\STS2-0.113.0\`（内容模型在 `MegaCrit.Sts2.Core.Models.*`）。优先用 RitsuLib 已有功能，无法实现再查源码。
+- **游戏反编译源码**：`D:\Program Files\Godot\WorkPlace\STS2-0.115.0\`（内容模型在 `MegaCrit.Sts2.Core.Models.*`）。优先用 RitsuLib 已有功能，无法实现再查源码。
 
 ## 构建与部署
 

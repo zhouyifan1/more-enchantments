@@ -96,7 +96,7 @@ INITIAL ──[TAKE_DAMAGE]──> CHOOSE_TYPE ──[CHOOSE_POTIONS]──> POT
 
 ## 备注
 
-- 代码参考：原版事件/机制实现参考 `D:\Program Files\Godot\WorkPlace\STS2-0.113.0\` 中的类名（如 `XxxEvent`），仅说明有类似词条，不保证可套用。
+- 代码参考：原版事件/机制实现参考 `D:\Program Files\Godot\WorkPlace\STS2-0.115.0\` 中的类名（如 `XxxEvent`），仅说明有类似词条，不保证可套用。
 - 特殊生命周期：如进入事件时需 `Owner!.CanRemovePotions = false`（`BeforeEventStarted` / `OnEventFinished`），在此注明。
 - 平衡意图：每个选项的「代价 ↔ 收益」权衡说明。
 - 英文文案：中文定稿后由我统一翻译，不用在本文档维护。

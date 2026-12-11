@@ -28,9 +28,9 @@
 
 优先使用RitsuLib中功能实现，若其中功能无法实现再考虑查询源代码
 
-sts2.dll反编译结果在D:\Program Files\Godot\WorkPlace\STS2-0.113.0\ 中
+sts2.dll反编译结果在D:\Program Files\Godot\WorkPlace\STS2-0.115.0\ 中
 
-遗物、卡牌、附魔、事件等：D:\Program Files\Godot\WorkPlace\STS2-0.113.0\MegaCrit.Sts2.Core.Models.类型\，请按需查询，我的备注仅说明对应物品有类似词条，不保证可以套用在这里，若你有更好实现思路，按照你的来
+遗物、卡牌、附魔、事件等：D:\Program Files\Godot\WorkPlace\STS2-0.115.0\MegaCrit.Sts2.Core.Models.类型\，请按需查询，我的备注仅说明对应物品有类似词条，不保证可以套用在这里，若你有更好实现思路，按照你的来
 
 效果描述请你润色后增加到本地化中，应当简约一些
 

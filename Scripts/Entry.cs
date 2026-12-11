@@ -50,6 +50,7 @@ public class Entry
         limitPatcher.RegisterPatch<EnchantLimitClonePatch>();
         limitPatcher.RegisterPatch<EnchantLimitDeserializePatch>();
         limitPatcher.RegisterPatch<EnchantLimitBottomOfDrawPilePatch>();
+        limitPatcher.RegisterPatch<EnchantLimitGainsBlockPatch>();
         limitPatcher.RegisterPatch<EnchantLimitCardUiPatch>();
         limitPatcher.RegisterPatch<EnchantLimitCardPreviewPatch>();
         limitPatcher.RegisterPatch<EnchantLimitPreviewPatch>();

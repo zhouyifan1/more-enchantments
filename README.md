@@ -19,7 +19,7 @@
 2. 从本仓库 [Releases](../../releases) 下载 `MoreEnchantments.dll`、`MoreEnchantments.pck`、`MoreEnchantments.json` 三个文件，放入 `Slay the Spire 2/mods/MoreEnchantments/`。
 3. 游戏内 Mod 管理界面启用。
 
-要求游戏版本 ≥ 0.113.0（public-beta 分支）。游戏处于抢先体验，API 变动频繁，如遇兼容问题请携带游戏版本与日志反馈。
+要求游戏版本 ≥ 0.115.0（public-beta 分支）。游戏处于抢先体验，API 变动频繁，如遇兼容问题请携带游戏版本与日志反馈。
 
 ## 从源码构建
 

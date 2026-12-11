@@ -3,7 +3,7 @@
 > 本文档记录本 Mod 开发过程中**实际使用过**的游戏 Hook 与配套 API，供后续开发查阅与复用。
 > **维护约定：每次开发新功能（附魔/遗物/事件/补丁等）时，把新用到的 Hook 补充进本文档。**
 >
-> - Hook 全量清单见反编译源码 `D:\Program Files\Godot\WorkPlace\STS2-0.113.0\MegaCrit.Sts2.Core.Models\AbstractModel.cs`（约 100+ 个 `public virtual` 方法）。
+> - Hook 全量清单见反编译源码 `D:\Program Files\Godot\WorkPlace\STS2-0.115.0\MegaCrit.Sts2.Core.Models\AbstractModel.cs`（约 100+ 个 `public virtual` 方法）。
 > - 附魔专属钩子见 `MegaCrit.Sts2.Core.Models\EnchantmentModel.cs`。
 > - 触发顺序细节参考 skill 文档 `.agents/skills/sts2-ritsulib-modding/references/hook-order.md`。
 
@@ -370,7 +370,7 @@ foreach (CardModel card in await CardSelectCmd.FromDeckForEnchantment(Owner, can
 
 ## 7. 附魔栏位上限（功能块 E：一卡多附魔）
 
-实现文件：`Scripts/Data/EnchantLimitService.cs`（公开 API + RunSavedData）、`Scripts/Data/ExtraEnchantmentStore.cs`（附加槽存储/持久化）、`Scripts/Patches/EnchantmentLimitPatch.cs`（模型层补丁组）、`EnchantNumericFoldPatch.cs`（数值 fold transpiler）、`EnchantOnPlayDispatchPatch.cs`（OnPlay transpiler）、`EnchantmentBottomOfDrawPilePatch.cs`（M12 首回合沉底）、`EnchantmentLimitUiPatch.cs`（卡面多图标）。方案设计见 `Plan/EnchantmentLimit.md`。
+实现文件：`Scripts/Data/EnchantLimitService.cs`（公开 API + RunSavedData）、`Scripts/Data/ExtraEnchantmentStore.cs`（附加槽存储/持久化）、`Scripts/Patches/EnchantmentLimitPatch.cs`（模型层补丁组）、`EnchantNumericFoldPatch.cs`（数值 fold transpiler）、`EnchantOnPlayDispatchPatch.cs`（OnPlay transpiler）、`EnchantmentBottomOfDrawPilePatch.cs`（M12 首回合沉底）、`EnchantLimitGainsBlockPatch.cs`（M14 格挡来源）、`EnchantmentLimitUiPatch.cs`（卡面多图标）。方案设计见 `Plan/EnchantmentLimit.md`。
 
 ### 核心架构
 
@@ -385,6 +385,7 @@ foreach (CardModel card in await CardSelectCmd.FromDeckForEnchantment(Owner, can
 - **数值链 fold（transpiler 替换调用点）**：`Hook.ModifyDamage/ModifyBlock`、`CardModel.GetEnchantedReplayCount`、6 个 DynamicVar 预览类中对 `EnchantmentModel.Enchant{Damage,Block}{Additive,Multiplicative}/EnchantPlayCount` 的 callvirt 被替换为静态 fold 助手（堆栈效果一致：实例作为 arg0）。加性 fold 返回总增量、乘性返回总因子、PlayCount 逐槽折叠——单点补丁即覆盖结算与卡面预览两条链。
 - **OnPlay 分发（transpiler，MethodType.Async）**：async 方法的 MoveNext 中 `Enchantment.OnPlay` 调用处替换为 fold（先主槽后附加槽，含 `InvokeExecutionFinished`），时机与原生一致（卡效果后、Affliction/AfterCardPlayed 前，每 replay 一次）。
 - **首回合沉底（M12，postfix）**：直接 patch `EnchantmentModel.ShouldStartAtBottomOfDrawPile` getter，主槽读取时合并附加槽判定，任一槽返回 true 即沉底。旧 transpiler 无法命中 `CombatManager` 编译器生成的抽牌谓词方法，已弃用。枚举附加槽时必须使用 `_isEvaluatingExtras` 重入保护，否则附加槽 getter 会再次进入 postfix 并形成无限递归。
+- **格挡来源（M14，0.115，postfix）**：`StretchPower.GainsBlock` 原生只读取卡牌与主槽附魔的 `GainsBlock`，本 Mod 改为枚举主槽与全部附加槽，避免漏算附加槽中的 Adroit 等附魔。补丁目标是 `StretchPower` 而非附魔 getter，因此不会形成递归。
 - **钩子广播**：`CombatState.IterateHookListeners` / `RunState.IterateHookListeners` postfix，在主槽附魔之后按槽序插入附加槽；资格过滤自管（`HasCard && !Card.HasBeenRemovedFromState && Owner.IsActiveForHooks`，与原生 `Contains` 同规则）。
 - **持久化**：附加槽编码 `"CAT.ENTRY:Amount;..."` 存 `SavedAttachedState<CardModel, string>`（桥接 `SavedProperties`，JSON/联机二进制兼容；`ModelId.ToString()`="CAT.ENTRY"，`ModelId.Deserialize` 还原）。读档在 `CardModel.FromSerializable` postfix 恢复（`SaveUtil.EnchantmentOrDeprecated` + ApplyInternal + ModifyCard，在原版主槽与升级重放之后）；克隆在 `AbstractModel.MutableClone` postfix 迁移（ClonePreservingMutability + ApplyInternal，不重放 ModifyCard）。
 - **UI 即时刷新**：`EnchantmentChanged` 事件无法外部触发（event），用 PrivateAccess 读背字段委托直接 Invoke（等效原生 EnchantInternal 末尾）。

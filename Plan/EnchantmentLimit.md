@@ -105,6 +105,7 @@ public static class EnchantLimitService
 | M11 | `CardCmd.ClearEnchantment` | postfix | 主槽被清时晋升首个附加槽（仅迁移引用，不重放） |
 | M12 | `EnchantmentModel.ShouldStartAtBottomOfDrawPile` getter | postfix | 已实现于 `EnchantmentBottomOfDrawPilePatch.cs`：主槽读取时合并附加槽判定，任一槽请求沉底即生效，避免依赖 CombatManager 编译器生成的谓词 IL |
 | M13 | 历史记录 | M2 内 | 附加槽附着成功时补 `CardEnchantmentHistoryEntry`（与原生 444 行一致） |
+| M14 | `StretchPower.GainsBlock`（0.115 新增语义） | postfix | 已实现于 `EnchantLimitGainsBlockPatch.cs`：主槽与附加槽任一 `GainsBlock` 为 true 即视为获得格挡，避免漏算附加槽中的 Adroit 等附魔 |
 
 ---
 
